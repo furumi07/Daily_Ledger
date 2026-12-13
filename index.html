@@ -293,7 +293,7 @@ function renderMonth(){
   var by={};list.filter(function(x){return x.type==="e"}).forEach(function(x){by[x.cat]=(by[x.cat]||0)+x.amount});
   Object.keys(D.bud).forEach(function(k){if(!(k in by))by[k]=0});
   var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
-  h+='<div class="card"><h2>Where the money went</h2>';
+  h+='<div class="card"><div class="h" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">Where the money went</h2><button type="button" class="btn" style="width:auto;padding:6px 12px;font-size:13px" data-act="limtoggle">'+(limOpen?"Done":"Set a limit")+'</button></div>'+(limOpen?limList():"");
   if(!keys.length)h+='<div class="empty">No expenses yet this month.</div>';
   else h+='<div class="sub" style="margin-bottom:8px">Tap a category to set a monthly limit.</div>';
   keys.forEach(function(k){
@@ -358,6 +358,7 @@ $("#view").addEventListener("click",function(e){
   var a=e.target.closest("[data-act]");if(!a)return;
   var act=a.getAttribute("data-act"),id=a.getAttribute("data-id");
   var x=D.debts.filter(function(z){return z.id===id})[0];
+  if(act==="limtoggle"){limOpen=!limOpen;render();return}
   if(act==="xtoggle"){xferOpen=!xferOpen;render();return}
   if(act==="xsave"){var xa=parseFloat($("#xa").value);if(!(xa>0)){toast("Enter an amount.");return}D.xf.push({id:uid(),date:$("#xdt").value||today(),amount:r2(xa),dir:$("#xd").value});xferOpen=false;save();render();toast("Transfer saved");return}
   if(act==="xdel"){D.xf=D.xf.filter(function(z){return z.id!==id});save();render();return}
@@ -476,6 +477,13 @@ $("#pinbtn").onclick=async function(){
 var payVal="cash",lidVal="",nameVal="",xferOpen=false;
 var PAYS={e:[["cash","Cash"],["bank","Debit"],["card","Credit card"],["loan","Loan"]],i:[["cash","Cash"],["bank","Bank"]]};
 function dropEmpty(id){var l=id?D.debts.filter(function(z){return z.id===id})[0]:null;if(l&&!l.pays.length&&l.bal===0)D.debts=D.debts.filter(function(z){return z!==l})}
+var limOpen=false;
+function limList(){
+  var names=D.cats.e.slice();Object.keys(D.bud).forEach(function(k){if(names.indexOf(k)<0)names.push(k)});
+  var h='<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px"><div class="sub" style="margin-bottom:6px">Tap a category to set or change its limit. Enter 0 to remove it.</div>';
+  names.forEach(function(c){var b=D.bud[c];h+='<div class="rec bud" data-bud="'+esc(c)+'"><span>'+esc(c)+'</span><span'+(b?"":' class="sub"')+'>'+(b?money(b)+" limit":"No limit")+" ›</span></div>"});
+  return h+"</div>";
+}
 var dupRef=null,dupOk=false;
 function lblKey(e){var l=e.lid?D.debts.filter(function(z){return z.id===e.lid})[0]:null;return (l?"L:"+l.name:"C:"+e.cat).toLowerCase()}
 function findDup(a,d){
