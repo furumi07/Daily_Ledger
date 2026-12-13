@@ -132,6 +132,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div class="lock" id="dupbox" hidden><div class="card"><h2>Possible duplicate</h2><div id="duptxt"></div><div class="sub" style="margin:6px 0 12px" id="dupsub"></div><button class="add" id="dupmerge">Merge</button><button class="btn" id="dupadd" style="margin-top:8px">Add anyway</button><button class="link" id="dupno">Cancel</button></div></div>
 <div class="lock" id="lock" hidden><div class="card"><h2>Daily Ledger is locked</h2><input id="pinu" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" aria-label="PIN" style="margin-bottom:8px"><button class="add" id="unlock">Unlock</button><div class="sub" id="lmsg" style="margin-top:6px"></div></div></div>
 <script>
 var DEFC={e:["Food","Transport","Bills","Rent","Load & Internet","Shopping","Health","Liability payment","Other"],i:["Salary","Freelance","Other"]};
@@ -162,7 +163,7 @@ function norm(d){
   });
   (Array.isArray(d.debts)?d.debts:[]).forEach(function(x){
     if(x&&typeof x.id==="string"&&typeof x.name==="string"&&typeof x.bal==="number")
-      o.debts.push({id:x.id,name:x.name.slice(0,40),kind:KINDS.indexOf(x.kind)>=0?x.kind:KINDS[0],bal:Math.max(0,x.bal),paid:typeof x.paid==="number"?x.paid:0,due:typeof x.due==="string"?x.due.slice(0,10):"",pays:(Array.isArray(x.pays)?x.pays:[]).filter(function(q){return q&&typeof q.id==="string"&&typeof q.amount==="number"&&typeof q.date==="string"}).map(function(q){return {id:q.id,date:q.date.slice(0,10),amount:q.amount,eid:typeof q.eid==="string"?q.eid:"",src:q.src==="cash"||q.src==="bank"?q.src:""}})});
+      o.debts.push({id:x.id,name:x.name.slice(0,40),kind:KINDS.indexOf(x.kind)>=0?x.kind:KINDS[0],bal:Math.max(0,x.bal),paid:typeof x.paid==="number"?x.paid:0,due:typeof x.due==="string"?x.due.slice(0,10):"",on:typeof x.on==="string"?x.on.slice(0,10):"",memo:typeof x.memo==="string"?x.memo.slice(0,60):"",pays:(Array.isArray(x.pays)?x.pays:[]).filter(function(q){return q&&typeof q.id==="string"&&typeof q.amount==="number"&&typeof q.date==="string"}).map(function(q){return {id:q.id,date:q.date.slice(0,10),amount:q.amount,eid:typeof q.eid==="string"?q.eid:"",src:q.src==="cash"||q.src==="bank"?q.src:""}})});
   });
   if(d.bud&&typeof d.bud==="object")Object.keys(d.bud).forEach(function(k){var v=d.bud[k];if(typeof v==="number"&&v>0)o.bud[k.slice(0,24)]=v});
   (Array.isArray(d.rec)?d.rec:[]).forEach(function(x){
@@ -240,18 +241,19 @@ $("#save").onclick=function(){
   if(!(a>0)){$("#msg").textContent="Enter an amount greater than zero.";return}
   if(!d){$("#msg").textContent="Pick a date.";return}
   a=r2(a);var note=$("#note").value.trim().slice(0,60);
+  if(!editId){var dp=dupOk?null:findDup(a,d);dupOk=false;if(dp){askDup(dp,a,d,note);return}}
   var lid="";
   if(type==="e"&&(payVal==="card"||payVal==="loan")){
     var kind=payVal==="card"?"Credit card":"Loan",nm=nameVal.trim();
     if(!nm){$("#msg").textContent="Choose or add the "+(payVal==="card"?"card":"loan")+" name.";return}
-    var lw=D.debts.filter(function(x){return x.kind===kind&&x.name.toLowerCase()===nm.toLowerCase()})[0];
-    if(!lw){lw={id:uid(),name:nm.slice(0,40),kind:kind,bal:0,paid:0,due:"",pays:[]};D.debts.push(lw)}
-    lid=lw.id;
+    var eo=editId?D.entries.filter(function(e){return e.id===editId})[0]:null,ex=eo&&eo.lid?D.debts.filter(function(l){return l.id===eo.lid})[0]:null;
+    if(ex){ex.name=nm.slice(0,40);ex.kind=kind;ex.on=d;ex.memo=note;lid=ex.id}
+    else{var lw={id:uid(),name:nm.slice(0,40),kind:kind,bal:0,paid:0,due:"",on:d,memo:note,pays:[]};D.debts.push(lw);lid=lw.id}
   }
   cur=d.slice(0,7);yr=+d.slice(0,4);
   if(editId){
     var x=D.entries.filter(function(e){return e.id===editId})[0];
-    if(x){liabFx(x,-1);x.type=type;x.amount=a;x.cat=catVal;x.date=d;x.note=note;x.pay=payVal;x.lid=lid;liabFx(x,1)}
+    if(x){var ol=x.lid;liabFx(x,-1);x.type=type;x.amount=a;x.cat=catVal;x.date=d;x.note=note;x.pay=payVal;x.lid=lid;liabFx(x,1);if(ol&&ol!==lid)dropEmpty(ol)}
     save();resetForm();fillCats();render();toast("Entry updated");return;
   }
   var en={id:uid(),type:type,amount:a,cat:catVal,date:d,note:note,pay:payVal,lid:lid};
@@ -260,13 +262,13 @@ $("#save").onclick=function(){
   save();
   $("#amt").value="";$("#note").value="";$("#msg").textContent="";
   fillCats();render();
-  toast("Added "+money(a)+" · "+en.cat,function(){D.entries=D.entries.filter(function(x){return x.id!==en.id});liabFx(en,-1);save();fillCats();render()});
+  toast("Added "+money(a)+" · "+en.cat,function(){D.entries=D.entries.filter(function(x){return x.id!==en.id});liabFx(en,-1);dropEmpty(en.lid);save();fillCats();render()});
   $("#amt").focus();
 };
 function delEntry(id){
   var g=D.entries.filter(function(x){return x.id===id})[0];if(!g)return;
-  D.entries=D.entries.filter(function(x){return x.id!==id});liabFx(g,-1);save();if(editId===id){resetForm();fillCats()}
-  render();toast("Entry deleted",function(){D.entries.push(g);liabFx(g,1);save();render()});
+  D.entries=D.entries.filter(function(x){return x.id!==id});liabFx(g,-1);var gl=g.lid?D.debts.filter(function(z){return z.id===g.lid})[0]:null,gone=!!gl&&!gl.pays.length&&gl.bal===0;if(gone)D.debts=D.debts.filter(function(z){return z!==gl});save();if(editId===id){resetForm();fillCats()}
+  render();toast("Entry deleted",function(){D.entries.push(g);if(gone)D.debts.push(gl);liabFx(g,1);save();render()});
 }
 
 function setMode(m){mode=m;$("#tm").className=m==="m"?"on":"";$("#ty").className=m==="y"?"on":"";$("#td").className=m==="d"?"on":"";$("#entry").hidden=m==="d";render()}
@@ -330,14 +332,12 @@ function renderYear(){
 function renderDebts(){
   var tot=D.debts.reduce(function(s,x){return s+x.bal},0),t=today(),n=D.debts.length,pm=0;D.debts.forEach(function(x){x.pays.forEach(function(q){if(q.date.slice(0,7)===t.slice(0,7))pm+=q.amount})});
   var h='<div class="card"><div class="sub">Total you still owe</div><div class="net exp">'+money(tot)+'</div><div class="sub">'+n+' liabilit'+(n===1?"y":"ies")+'. Kept apart from your income and expenses.</div><div class="sub">Paid this month: <b>'+money(pm)+'</b></div></div>';
-  var dg=dupGroups();
-  if(dg.length)h+='<div class="card"><div>You have '+dg.length+' name'+(dg.length===1?'':'s')+' listed more than once.</div><div class="sub" style="margin:4px 0 8px">Combining adds their balances and payment history into one liability per name. Back up first.</div><button class="add" data-act="mergedups">Combine same-name liabilities</button></div>';
   h+='<div class="card"><h2>Add a liability</h2><button type="button" class="catbar" data-act="lenbar"><span class="k">Name</span><b id="lenlabel"></b><span>▾</span></button><div id="lenpanel" class="panel" hidden><div id="lenchips" class="chips"></div><div class="addcat"><input id="newlen" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" data-act="addlen">Add</button></div><button type="button" class="link" data-act="lenedit">Edit list</button></div><div class="row"><select id="dk" aria-label="Kind of liability">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add liability</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
   h+='<div class="card"><h2>Your liabilities</h2>';
   if(!n)h+='<div class="empty">No liabilities added yet.</div>';
   D.debts.slice().sort(function(a,b){return (a.due||"9999")<(b.due||"9999")?-1:1}).forEach(function(x){
     var od=x.due&&x.due<t&&x.bal>0;
-    h+='<div class="debt"><div class="h"><b>'+esc(x.name)+'</b><span class="sub">'+esc(x.kind)+'</span></div><div class="big '+(x.bal>0?"exp":"inc")+'">'+(x.bal>0?money(x.bal):"Paid off")+'</div><div class="sub">Paid so far '+money(x.paid)+(x.due?" · Due "+fmtDate(x.due):"")+(od?' · <b class="exp">Overdue</b>':"")+"</div>";
+    h+='<div class="debt"><div class="h"><b>'+esc(x.name)+'</b><span class="sub">'+esc(x.kind)+'</span></div><div class="big '+(x.bal>0?"exp":"inc")+'">'+(x.bal>0?money(x.bal):"Paid off")+'</div>'+(x.on?'<div class="sub">From '+fmtDate(x.on)+(x.memo?" · "+esc(x.memo):"")+"</div>":"")+'<div class="sub">Paid so far '+money(x.paid)+(x.due?" · Due "+fmtDate(x.due):"")+(od?' · <b class="exp">Overdue</b>':"")+"</div>";
     if(histId===x.id)h+='<div>'+x.pays.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(q){return '<div class="rec"><span>'+fmtDate(q.date)+" · "+money(q.amount)+(q.eid?" · counted as expense":"")+'</span><button data-act="paydel" data-id="'+esc(x.id)+'" data-pid="'+esc(q.id)+'" aria-label="Delete payment">×</button></div>'}).join("")+"</div>";
     if(payId===x.id)h+='<div class="payrow"><input id="pa" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Payment amount" aria-label="Payment amount"><input id="pd" type="date" aria-label="Payment date" value="'+t+'"><select id="ps" aria-label="Paid from"><option value="bank">Paid from bank</option><option value="cash">Paid from cash</option></select><label class="chk"><input type="checkbox" id="pc" '+(x.kind==="Credit card"?"":"checked")+'> Also count it as an expense'+(x.kind==="Credit card"?" (usually no, you already logged the purchases)":"")+'</label><button class="add" data-act="paysave" data-id="'+esc(x.id)+'">Save payment</button></div>';
     h+='<div class="acts">'+(x.bal>0?'<button data-act="paytoggle" data-id="'+esc(x.id)+'">'+(payId===x.id?"Cancel":"Record payment")+"</button>":"")+(x.pays.length?'<button data-act="hist" data-id="'+esc(x.id)+'">History ('+x.pays.length+")</button>":"")+'<button data-act="debtdel" data-id="'+esc(x.id)+'">Delete</button></div></div>';
@@ -358,7 +358,6 @@ $("#view").addEventListener("click",function(e){
   var a=e.target.closest("[data-act]");if(!a)return;
   var act=a.getAttribute("data-act"),id=a.getAttribute("data-id");
   var x=D.debts.filter(function(z){return z.id===id})[0];
-  if(act==="mergedups"){if(confirm("Combine liabilities that share the same name? Their balances and payment history are added together. Back up first if you haven't.")){mergeDups();save();render();toast("Combined")}return}
   if(act==="xtoggle"){xferOpen=!xferOpen;render();return}
   if(act==="xsave"){var xa=parseFloat($("#xa").value);if(!(xa>0)){toast("Enter an amount.");return}D.xf.push({id:uid(),date:$("#xdt").value||today(),amount:r2(xa),dir:$("#xd").value});xferOpen=false;save();render();toast("Transfer saved");return}
   if(act==="xdel"){D.xf=D.xf.filter(function(z){return z.id!==id});save();render();return}
@@ -476,6 +475,35 @@ $("#pinbtn").onclick=async function(){
 };
 var payVal="cash",lidVal="",nameVal="",xferOpen=false;
 var PAYS={e:[["cash","Cash"],["bank","Debit"],["card","Credit card"],["loan","Loan"]],i:[["cash","Cash"],["bank","Bank"]]};
+function dropEmpty(id){var l=id?D.debts.filter(function(z){return z.id===id})[0]:null;if(l&&!l.pays.length&&l.bal===0)D.debts=D.debts.filter(function(z){return z!==l})}
+var dupRef=null,dupOk=false;
+function lblKey(e){var l=e.lid?D.debts.filter(function(z){return z.id===e.lid})[0]:null;return (l?"L:"+l.name:"C:"+e.cat).toLowerCase()}
+function findDup(a,d){
+  var isL=type==="e"&&(payVal==="card"||payVal==="loan");
+  if(isL&&!nameVal.trim())return null;
+  var k=(isL?"L:"+nameVal.trim():"C:"+catVal).toLowerCase();
+  return D.entries.filter(function(e){return e.type===type&&e.date===d&&e.amount===a&&e.pay===payVal&&lblKey(e)===k})[0]||null;
+}
+function dupBox(title,amt,label,date,payl,note){
+  return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px"><div class="sub">'+title+'</div><div><b>'+money(amt)+"</b> · "+esc(label)+" · "+fmtDate(date)+'</div><div class="sub">'+esc([payl,note].filter(Boolean).join(" · ")||"No note")+"</div></div>";
+}
+function askDup(e,a,d,note){
+  dupRef=e;var l=e.lid?D.debts.filter(function(z){return z.id===e.lid})[0]:null,isL=type==="e"&&(payVal==="card"||payVal==="loan");
+  $("#duptxt").innerHTML=dupBox("Already saved",e.amount,l?l.name:e.cat,e.date,payLbl(e),e.note)+dupBox("You’re adding",a,isL?nameVal.trim():catVal,d,payLbl({pay:payVal,type:type}),note);
+  $("#dupsub").textContent="Merge adds this amount to the saved entry, so it becomes one entry of "+money(e.amount+a)+". Add anyway keeps both as separate entries.";
+  $("#dupbox").hidden=false;
+}
+$("#dupmerge").onclick=function(){
+  var e=dupRef;$("#dupbox").hidden=true;if(!e)return;
+  var a=r2(parseFloat($("#amt").value)||0),note=$("#note").value.trim().slice(0,60);
+  if(!(a>0))return;
+  liabFx({type:"e",lid:e.lid,amount:a},1);
+  e.amount=r2(e.amount+a);
+  if(note&&note!==e.note)e.note=(e.note?e.note+" + "+note:note).slice(0,60);
+  save();$("#amt").value="";$("#note").value="";fillCats();render();toast("Merged. That entry is now "+money(e.amount)+".");
+};
+$("#dupadd").onclick=function(){$("#dupbox").hidden=true;dupOk=true;$("#save").click()};
+$("#dupno").onclick=function(){$("#dupbox").hidden=true};
 function payLbl(x){var m={cash:"Cash",bank:x.type==="i"?"Bank":"Debit",card:"Credit card",loan:"Loan"};return x.pay?m[x.pay]:""}
 function liabFx(e,sg){
   if(e.type!=="e"||!e.lid)return;
@@ -499,19 +527,6 @@ $("#nmchips").onclick=function(e){var b=e.target.closest("[data-n]");if(b){nameV
 function addNm(){var v=$("#newnm").value.trim().replace(/\s+/g," ");if(!v)return;nameVal=v.slice(0,40);$("#newnm").value="";fillPay()}
 $("#addnm").onclick=addNm;
 $("#newnm").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addNm()}});
-function dupGroups(){var g={};D.debts.forEach(function(l){var k=l.kind+"|"+l.name.toLowerCase();(g[k]=g[k]||[]).push(l)});return Object.keys(g).map(function(k){return g[k]}).filter(function(a){return a.length>1})}
-function mergeDups(){
-  dupGroups().forEach(function(a){
-    var keep=a[0];
-    a.slice(1).forEach(function(l){
-      keep.bal=r2(keep.bal+l.bal);keep.paid=r2(keep.paid+l.paid);keep.pays=keep.pays.concat(l.pays);
-      if(l.due&&(!keep.due||l.due<keep.due))keep.due=l.due;
-      D.entries.forEach(function(e){if(e.lid===l.id)e.lid=keep.id});
-      D.rec.forEach(function(r){if(r.lid===l.id)r.lid=keep.id});
-      D.debts=D.debts.filter(function(x){return x!==l});
-    });
-  });
-}
 $("#ocash").onchange=function(){D.open.cash=parseFloat(this.value)||0;save();render()};
 $("#obank").onchange=function(){D.open.bank=parseFloat(this.value)||0;save();render()};
 function accts(){
