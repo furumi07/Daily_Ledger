@@ -114,7 +114,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   <div class="type"><button id="be" class="on e">Expense</button><button id="bi" class="i">Income</button></div>
   <div class="row"><input id="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount" aria-label="Amount"><input id="date" type="date" aria-label="Date"></div>
   <div class="chips" id="dq"><button type="button" data-d="0">Today</button><button type="button" data-d="1">Yesterday</button></div>
-  <div class="sub" id="pwl" style="margin-bottom:4px"></div><div class="chips" id="pw"></div><select id="lsel" hidden aria-label="Which one" style="margin-bottom:8px"></select>
+  <div class="sub" id="pwl" style="margin-bottom:4px"></div><div class="chips" id="pw"></div><div id="nmwrap" hidden><div class="sub" id="nml" style="margin-bottom:4px"></div><div class="chips" id="nmchips"></div><div class="addcat" style="margin-bottom:8px"><input id="newnm" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" id="addnm">Add</button></div></div>
   <button type="button" id="catbar" class="catbar" aria-expanded="false" aria-controls="catpanel"><span class="k">Category</span><b id="catlabel"></b><span>▾</span></button>
   <div id="catpanel" class="panel" hidden>
     <div id="chips" class="chips" role="group" aria-label="Categories"></div>
@@ -231,7 +231,7 @@ function resetForm(){editId=null;$("#amt").value="";$("#note").value="";$("#msg"
 $("#cancel").onclick=function(){resetForm();fillCats()};
 function startEdit(id){
   var x=D.entries.filter(function(e){return e.id===id})[0];if(!x)return;
-  editId=id;catVal=x.cat;payVal=x.pay||"";lidVal=x.lid||"";setType(x.type);
+  editId=id;catVal=x.cat;payVal=x.pay||"";nameVal=(D.debts.filter(function(l){return l.id===x.lid})[0]||{name:""}).name;setType(x.type);
   $("#amt").value=x.amount;$("#date").value=x.date;$("#note").value=x.note;markDate();
   $("#eh").textContent="Edit entry";$("#cancel").hidden=false;$("#replbl").hidden=true;panel(false);window.scrollTo(0,0);
 }
@@ -242,13 +242,11 @@ $("#save").onclick=function(){
   a=r2(a);var note=$("#note").value.trim().slice(0,60);
   var lid="";
   if(type==="e"&&(payVal==="card"||payVal==="loan")){
-    lid=lidVal;
-    if(!lid||lid==="_new"){
-      var kind=payVal==="card"?"Credit card":"Loan",nm=prompt("Name this "+(payVal==="card"?"credit card":"loan")+" (for example BDO card):",kind);
-      if(nm===null)return;
-      var nl={id:uid(),name:(nm.trim()||kind).slice(0,40),kind:kind,bal:0,paid:0,due:"",pays:[]};
-      D.debts.push(nl);lid=nl.id;lidVal=lid;
-    }
+    var kind=payVal==="card"?"Credit card":"Loan",nm=nameVal.trim();
+    if(!nm){$("#msg").textContent="Choose or add the "+(payVal==="card"?"card":"loan")+" name.";return}
+    var lw=D.debts.filter(function(x){return x.kind===kind&&x.name.toLowerCase()===nm.toLowerCase()})[0];
+    if(!lw){lw={id:uid(),name:nm.slice(0,40),kind:kind,bal:0,paid:0,due:"",pays:[]};D.debts.push(lw)}
+    lid=lw.id;
   }
   cur=d.slice(0,7);yr=+d.slice(0,4);
   if(editId){
@@ -332,6 +330,8 @@ function renderYear(){
 function renderDebts(){
   var tot=D.debts.reduce(function(s,x){return s+x.bal},0),t=today(),n=D.debts.length,pm=0;D.debts.forEach(function(x){x.pays.forEach(function(q){if(q.date.slice(0,7)===t.slice(0,7))pm+=q.amount})});
   var h='<div class="card"><div class="sub">Total you still owe</div><div class="net exp">'+money(tot)+'</div><div class="sub">'+n+' liabilit'+(n===1?"y":"ies")+'. Kept apart from your income and expenses.</div><div class="sub">Paid this month: <b>'+money(pm)+'</b></div></div>';
+  var dg=dupGroups();
+  if(dg.length)h+='<div class="card"><div>You have '+dg.length+' name'+(dg.length===1?'':'s')+' listed more than once.</div><div class="sub" style="margin:4px 0 8px">Combining adds their balances and payment history into one liability per name. Back up first.</div><button class="add" data-act="mergedups">Combine same-name liabilities</button></div>';
   h+='<div class="card"><h2>Add a liability</h2><button type="button" class="catbar" data-act="lenbar"><span class="k">Name</span><b id="lenlabel"></b><span>▾</span></button><div id="lenpanel" class="panel" hidden><div id="lenchips" class="chips"></div><div class="addcat"><input id="newlen" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" data-act="addlen">Add</button></div><button type="button" class="link" data-act="lenedit">Edit list</button></div><div class="row"><select id="dk" aria-label="Kind of liability">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add liability</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
   h+='<div class="card"><h2>Your liabilities</h2>';
   if(!n)h+='<div class="empty">No liabilities added yet.</div>';
@@ -358,6 +358,7 @@ $("#view").addEventListener("click",function(e){
   var a=e.target.closest("[data-act]");if(!a)return;
   var act=a.getAttribute("data-act"),id=a.getAttribute("data-id");
   var x=D.debts.filter(function(z){return z.id===id})[0];
+  if(act==="mergedups"){if(confirm("Combine liabilities that share the same name? Their balances and payment history are added together. Back up first if you haven't.")){mergeDups();save();render();toast("Combined")}return}
   if(act==="xtoggle"){xferOpen=!xferOpen;render();return}
   if(act==="xsave"){var xa=parseFloat($("#xa").value);if(!(xa>0)){toast("Enter an amount.");return}D.xf.push({id:uid(),date:$("#xdt").value||today(),amount:r2(xa),dir:$("#xd").value});xferOpen=false;save();render();toast("Transfer saved");return}
   if(act==="xdel"){D.xf=D.xf.filter(function(z){return z.id!==id});save();render();return}
@@ -473,7 +474,7 @@ $("#pinbtn").onclick=async function(){
   else m.textContent="Use 4 to 6 digits.";
   $("#pinin").value="";render();
 };
-var payVal="cash",lidVal="",xferOpen=false;
+var payVal="cash",lidVal="",nameVal="",xferOpen=false;
 var PAYS={e:[["cash","Cash"],["bank","Debit"],["card","Credit card"],["loan","Loan"]],i:[["cash","Cash"],["bank","Bank"]]};
 function payLbl(x){var m={cash:"Cash",bank:x.type==="i"?"Bank":"Debit",card:"Credit card",loan:"Loan"};return x.pay?m[x.pay]:""}
 function liabFx(e,sg){
@@ -485,16 +486,32 @@ function fillPay(){
   var l=PAYS[type];if(!l.some(function(p){return p[0]===payVal}))payVal=l[0][0];
   $("#pwl").textContent=type==="e"?"Paid with":"Received in";
   $("#pw").innerHTML=l.map(function(p){return '<button type="button" data-p="'+p[0]+'" class="'+(p[0]===payVal?"on":"")+'">'+p[1]+"</button>"}).join("");
-  var ls=$("#lsel"),k=payVal==="card"?"Credit card":payVal==="loan"?"Loan":"";
-  ls.hidden=!k;
-  if(k){
-    var opts=D.debts.filter(function(x){return x.kind===k});
-    ls.innerHTML=opts.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name)+" · owed "+money(x.bal)+"</option>"}).join("")+'<option value="_new">+ New '+(k==="Loan"?"loan":"credit card")+"</option>";
-    lidVal=lidVal&&opts.some(function(x){return x.id===lidVal})?lidVal:(opts[0]?opts[0].id:"_new");ls.value=lidVal;
-  }
+  var k=type==="e"&&payVal==="card"?"Credit card":type==="e"&&payVal==="loan"?"Loan":"",w=$("#nmwrap");
+  w.hidden=!k;if(!k)return;
+  var names=[];D.debts.forEach(function(x){if(x.kind===k&&!names.some(function(n){return n.toLowerCase()===x.name.toLowerCase()}))names.push(x.name)});
+  if(!nameVal&&names.length)nameVal=names[0];
+  if(nameVal&&!names.some(function(n){return n.toLowerCase()===nameVal.toLowerCase()}))names.push(nameVal);
+  $("#nml").textContent=k==="Loan"?"Which loan?":"Which card?";
+  $("#nmchips").innerHTML=names.map(function(n){return '<button type="button" data-n="'+esc(n)+'" class="'+(n.toLowerCase()===nameVal.toLowerCase()?"on":"")+'">'+esc(n)+"</button>"}).join("");
 }
-$("#pw").onclick=function(e){var b=e.target.closest("[data-p]");if(b){payVal=b.getAttribute("data-p");fillPay()}};
-$("#lsel").onchange=function(){lidVal=this.value};
+$("#pw").onclick=function(e){var b=e.target.closest("[data-p]");if(b){payVal=b.getAttribute("data-p");nameVal="";fillPay()}};
+$("#nmchips").onclick=function(e){var b=e.target.closest("[data-n]");if(b){nameVal=b.getAttribute("data-n");fillPay()}};
+function addNm(){var v=$("#newnm").value.trim().replace(/\s+/g," ");if(!v)return;nameVal=v.slice(0,40);$("#newnm").value="";fillPay()}
+$("#addnm").onclick=addNm;
+$("#newnm").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addNm()}});
+function dupGroups(){var g={};D.debts.forEach(function(l){var k=l.kind+"|"+l.name.toLowerCase();(g[k]=g[k]||[]).push(l)});return Object.keys(g).map(function(k){return g[k]}).filter(function(a){return a.length>1})}
+function mergeDups(){
+  dupGroups().forEach(function(a){
+    var keep=a[0];
+    a.slice(1).forEach(function(l){
+      keep.bal=r2(keep.bal+l.bal);keep.paid=r2(keep.paid+l.paid);keep.pays=keep.pays.concat(l.pays);
+      if(l.due&&(!keep.due||l.due<keep.due))keep.due=l.due;
+      D.entries.forEach(function(e){if(e.lid===l.id)e.lid=keep.id});
+      D.rec.forEach(function(r){if(r.lid===l.id)r.lid=keep.id});
+      D.debts=D.debts.filter(function(x){return x!==l});
+    });
+  });
+}
 $("#ocash").onchange=function(){D.open.cash=parseFloat(this.value)||0;save();render()};
 $("#obank").onchange=function(){D.open.bank=parseFloat(this.value)||0;save();render()};
 function accts(){
