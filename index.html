@@ -76,12 +76,37 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 #toast{display:none;position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:608px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;justify-content:space-between;align-items:center;z-index:5}
 #toast.show{display:flex}
 #toast button{border:0;background:none;color:var(--bg);font-weight:800;text-decoration:underline;padding:6px 10px}
+.warn{border-color:var(--exp);display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
+.warn button{border:0;background:var(--acc);color:var(--accink);font-weight:700;border-radius:10px;padding:9px 12px;white-space:nowrap}
+.lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+.lock .card{width:100%;max-width:340px;margin:0}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;min-height:110px;margin:8px 0}
+.rec{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rec button{border:0;background:none;color:var(--mute);font-size:20px;width:36px;height:36px}
+.bud{cursor:pointer}
+.top{display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px}
+.top h1{margin:0}
+#gear{border:1px solid var(--line);background:var(--card);width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
 <main>
-<h1>Daily Ledger</h1>
-<div class="seg" role="tablist"><button id="tm" class="on">Month</button><button id="ty">Year</button><button id="td">Debts</button></div>
+<div class="top"><h1>Daily Ledger</h1><button type="button" id="gear" aria-label="Settings" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<div class="card warn" id="warn" hidden></div>
+<div class="card" id="setcard" hidden>
+  <h2>Data &amp; settings</h2>
+  <div class="row"><label class="sub" for="cursym" style="align-self:center">Currency symbol</label><input id="cursym" maxlength="4"></div>
+  <div class="row"><button class="btn" id="bk">Back up</button><button class="btn" id="rs">Restore</button></div>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+  <div class="row"><button class="btn" id="csv">Export CSV</button><button class="btn" id="imp">Import entries</button></div>
+  <div id="impbox" hidden><textarea id="imptxt" placeholder="Paste the import text here" aria-label="Import text"></textarea><div class="sub" id="impprev"></div><button class="add" id="impgo" style="margin-top:8px">Add entries</button></div>
+  <div class="sub" id="bkinfo"></div>
+  <h2 style="margin-top:16px">Repeating entries</h2><div id="recs"></div>
+  <h2 style="margin-top:16px">App lock</h2>
+  <div class="row"><input id="pinin" type="password" inputmode="numeric" maxlength="6" aria-label="PIN"><button class="btn" id="pinbtn">Set PIN</button></div><div class="sub" id="pinmsg"></div>
+</div>
+
+<div class="seg" role="tablist"><button id="tm" class="on">Month</button><button id="ty">Year</button><button id="td">Liabilities</button></div>
 
 <div class="card" id="entry">
   <h2 id="eh">Add an entry</h2>
@@ -95,6 +120,7 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
     <button type="button" id="editcats" class="link">Edit list</button>
   </div>
   <input id="note" type="text" maxlength="60" placeholder="Note (optional)" aria-label="Note" style="margin-bottom:8px">
+  <label class="chk" id="replbl" style="margin-bottom:8px"><input type="checkbox" id="rep"> Repeat every month</label>
   <button class="add" id="save">Add expense</button>
   <button class="link" id="cancel" hidden>Cancel editing</button>
   <div class="sub" id="msg" style="min-height:20px;margin-top:6px"></div>
@@ -102,17 +128,12 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 
 <div id="view"></div>
 
-<div class="card">
-  <h2>Data &amp; settings</h2>
-  <div class="row"><label class="sub" for="cursym" style="align-self:center">Currency symbol</label><input id="cursym" maxlength="4"></div>
-  <div class="row"><button class="btn" id="bk">Back up</button><button class="btn" id="rs">Restore</button></div>
-  <input id="file" type="file" accept="application/json,.json" hidden>
-  <div class="sub" id="bkinfo"></div>
-</div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div class="lock" id="lock" hidden><div class="card"><h2>Daily Ledger is locked</h2><input id="pinu" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" aria-label="PIN" style="margin-bottom:8px"><button class="add" id="unlock">Unlock</button><div class="sub" id="lmsg" style="margin-top:6px"></div></div></div>
 <script>
-var DEFC={e:["Food","Transport","Bills","Rent","Load & Internet","Shopping","Health","Debt payment","Other"],i:["Salary","Freelance","Other"]};
+var DEFC={e:["Food","Transport","Bills","Rent","Load & Internet","Shopping","Health","Liability payment","Other"],i:["Salary","Freelance","Other"]};
+var DEFL=["Bank loan","Credit card","SSS loan","Pag-IBIG loan","Online lending app","Borrowed from a friend","Borrowed from family"];
 var KINDS=["Loan","Credit card","Owed to a person"];
 var MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 var MF=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -132,15 +153,23 @@ function cleanCats(c){
 }
 function norm(d){
   if(!d||typeof d!=="object")return null;
-  var o={v:1,cur:typeof d.cur==="string"&&d.cur.trim()?d.cur.trim().slice(0,4):"₱",bk:typeof d.bk==="string"?d.bk.slice(0,10):"",entries:[],debts:[],cats:cleanCats(d.cats)||{e:DEFC.e.slice(),i:DEFC.i.slice()}};
+  var o={v:1,cur:typeof d.cur==="string"&&d.cur.trim()?d.cur.trim().slice(0,4):"₱",bk:typeof d.bk==="string"?d.bk.slice(0,10):"",pin:typeof d.pin==="string"?d.pin.slice(0,64):"",bud:{},rec:[],lenders:DEFL.slice(),entries:[],debts:[],cats:cleanCats(d.cats)||{e:DEFC.e.slice(),i:DEFC.i.slice()}};
   (Array.isArray(d.entries)?d.entries:[]).forEach(function(x){
     if(x&&typeof x.id==="string"&&typeof x.amount==="number"&&typeof x.date==="string"&&(x.type==="e"||x.type==="i")&&typeof x.cat==="string")
       o.entries.push({id:x.id,type:x.type,amount:x.amount,cat:x.cat.slice(0,24),date:x.date.slice(0,10),note:typeof x.note==="string"?x.note.slice(0,60):""});
   });
   (Array.isArray(d.debts)?d.debts:[]).forEach(function(x){
     if(x&&typeof x.id==="string"&&typeof x.name==="string"&&typeof x.bal==="number")
-      o.debts.push({id:x.id,name:x.name.slice(0,40),kind:KINDS.indexOf(x.kind)>=0?x.kind:KINDS[0],bal:Math.max(0,x.bal),paid:typeof x.paid==="number"?x.paid:0,due:typeof x.due==="string"?x.due.slice(0,10):""});
+      o.debts.push({id:x.id,name:x.name.slice(0,40),kind:KINDS.indexOf(x.kind)>=0?x.kind:KINDS[0],bal:Math.max(0,x.bal),paid:typeof x.paid==="number"?x.paid:0,due:typeof x.due==="string"?x.due.slice(0,10):"",pays:(Array.isArray(x.pays)?x.pays:[]).filter(function(q){return q&&typeof q.id==="string"&&typeof q.amount==="number"&&typeof q.date==="string"}).map(function(q){return {id:q.id,date:q.date.slice(0,10),amount:q.amount,eid:typeof q.eid==="string"?q.eid:""}})});
   });
+  if(d.bud&&typeof d.bud==="object")Object.keys(d.bud).forEach(function(k){var v=d.bud[k];if(typeof v==="number"&&v>0)o.bud[k.slice(0,24)]=v});
+  (Array.isArray(d.rec)?d.rec:[]).forEach(function(x){
+    if(x&&typeof x.id==="string"&&typeof x.amount==="number"&&(x.type==="e"||x.type==="i")&&typeof x.cat==="string"&&x.day>=1&&x.day<=31&&typeof x.next==="string")
+      o.rec.push({id:x.id,type:x.type,amount:x.amount,cat:x.cat.slice(0,24),note:typeof x.note==="string"?x.note.slice(0,60):"",day:Math.floor(x.day),next:x.next.slice(0,7)});
+  });
+  if(Array.isArray(d.lenders)){var ln=d.lenders.filter(function(c){return typeof c==="string"&&c.trim()}).map(function(c){return c.trim().slice(0,40)});if(ln.length)o.lenders=ln}
+  o.entries.forEach(function(x){if(x.cat==="Debt payment")x.cat="Liability payment"});
+  o.cats.e=o.cats.e.map(function(c){return c==="Debt payment"?"Liability payment":c});
   return o;
 }
 var D=norm({});
@@ -158,7 +187,7 @@ function toast(txt,undo){
   clearTimeout(tt);tt=setTimeout(function(){t.className=""},6000);
 }
 
-var type="e",mode="m",cur=today().slice(0,7),yr=+today().slice(0,4),catVal="",editCats=false,editId=null,payId=null;
+var type="e",mode="m",cur=today().slice(0,7),yr=+today().slice(0,4),catVal="",editCats=false,editId=null,payId=null,histId=null;
 
 function lbl(){return editId?"Save changes":(type==="e"?"Add expense":"Add income")}
 function setType(t){type=t;$("#be").className=t==="e"?"on e":"e";$("#bi").className=t==="i"?"on i":"i";$("#save").textContent=lbl();fillCats()}
@@ -194,13 +223,13 @@ $("#date").onchange=markDate;
 $("#date").value=today();markDate();
 ["#amt","#note"].forEach(function(s){$(s).addEventListener("keydown",function(e){if(e.key==="Enter")$("#save").click()})});
 
-function resetForm(){editId=null;$("#amt").value="";$("#note").value="";$("#msg").textContent="";$("#eh").textContent="Add an entry";$("#cancel").hidden=true;$("#save").textContent=lbl()}
+function resetForm(){editId=null;$("#amt").value="";$("#note").value="";$("#msg").textContent="";$("#eh").textContent="Add an entry";$("#cancel").hidden=true;$("#replbl").hidden=false;$("#save").textContent=lbl()}
 $("#cancel").onclick=function(){resetForm();fillCats()};
 function startEdit(id){
   var x=D.entries.filter(function(e){return e.id===id})[0];if(!x)return;
   editId=id;catVal=x.cat;setType(x.type);
   $("#amt").value=x.amount;$("#date").value=x.date;$("#note").value=x.note;markDate();
-  $("#eh").textContent="Edit entry";$("#cancel").hidden=false;panel(false);window.scrollTo(0,0);
+  $("#eh").textContent="Edit entry";$("#cancel").hidden=false;$("#replbl").hidden=true;panel(false);window.scrollTo(0,0);
 }
 $("#save").onclick=function(){
   var a=parseFloat($("#amt").value),d=$("#date").value;
@@ -214,7 +243,9 @@ $("#save").onclick=function(){
     save();resetForm();fillCats();render();toast("Entry updated");return;
   }
   var en={id:uid(),type:type,amount:a,cat:catVal,date:d,note:note};
-  D.entries.push(en);save();
+  D.entries.push(en);
+  if($("#rep").checked){var ry=+d.slice(0,4),rm=+d.slice(5,7)+1;if(rm>12){rm=1;ry++}D.rec.push({id:uid(),type:type,amount:a,cat:catVal,note:note,day:+d.slice(8),next:ry+"-"+String(rm).padStart(2,"0")});$("#rep").checked=false}
+  save();
   $("#amt").value="";$("#note").value="";$("#msg").textContent="";
   fillCats();render();
   toast("Added "+money(a)+" · "+en.cat,function(){D.entries=D.entries.filter(function(x){return x.id!==en.id});save();fillCats();render()});
@@ -230,18 +261,30 @@ function setMode(m){mode=m;$("#tm").className=m==="m"?"on":"";$("#ty").className
 $("#tm").onclick=function(){setMode("m")};
 $("#ty").onclick=function(){setMode("y")};
 $("#td").onclick=function(){setMode("d")};
-function render(){mode==="m"?renderMonth():mode==="y"?renderYear():renderDebts();$("#bkinfo").textContent="Your entries are saved only on this device. "+(D.bk?"Last backup: "+fmtDate(D.bk)+".":"No backup yet.")}
+function render(){
+  mode==="m"?renderMonth():mode==="y"?renderYear():renderDebts();
+  $("#bkinfo").textContent="Your entries are saved only on this device. "+(D.bk?"Last backup: "+fmtDate(D.bk)+".":"No backup yet.");
+  var days=D.bk?Math.floor((Date.parse(today())-Date.parse(D.bk))/864e5):null,w=$("#warn");
+  if(D.entries.length&&(days===null||days>=14)){w.hidden=false;w.innerHTML="<span>"+(days===null?"You haven’t backed up yet.":"Your last backup was "+days+" days ago.")+'</span><button type="button" id="wbk">Back up now</button>';$("#wbk").onclick=function(){$("#bk").click()}}else w.hidden=true;
+  $("#recs").innerHTML=D.rec.length?D.rec.map(function(r){return '<div class="rec"><span>'+esc(r.cat)+" · "+(r.type==="i"?"+":"−")+money(r.amount)+" on day "+r.day+'</span><button data-rd="'+esc(r.id)+'" aria-label="Stop repeating">×</button></div>'}).join(""):'<div class="sub">None yet. Tick “Repeat every month” when adding an entry.</div>';
+  $("#pinbtn").textContent=D.pin?"Remove PIN":"Set PIN";$("#pinin").placeholder=D.pin?"Current PIN":"4–6 digit PIN";
+}
 
 function renderMonth(){
   var list=D.entries.filter(function(x){return x.date.slice(0,7)===cur});
   var inc=sum(list,"i"),exp=sum(list,"e"),y=+cur.slice(0,4),m=+cur.slice(5)-1;
-  var h='<div class="nav"><button id="pv" aria-label="Previous month">‹</button><b>'+MF[m]+" "+y+'</b><button id="nx" aria-label="Next month">›</button></div>';
+  var h='<input id="q" type="search" placeholder="Search all entries" aria-label="Search entries" value="'+esc(qv)+'" style="margin-bottom:12px"><div id="res"></div><div id="mon"><div class="nav"><button id="pv" aria-label="Previous month">‹</button><b>'+MF[m]+" "+y+'</b><button id="nx" aria-label="Next month">›</button></div>';
   h+='<div class="card"><div class="sub">Left this month</div>'+netHtml(inc-exp)+'<div class="pair"><div><span class="sub">Income</span><b class="inc">'+money(inc)+'</b></div><div><span class="sub">Expenses</span><b class="exp">'+money(exp)+"</b></div></div></div>";
   var by={};list.filter(function(x){return x.type==="e"}).forEach(function(x){by[x.cat]=(by[x.cat]||0)+x.amount});
+  Object.keys(D.bud).forEach(function(k){if(!(k in by))by[k]=0});
   var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
   h+='<div class="card"><h2>Where the money went</h2>';
   if(!keys.length)h+='<div class="empty">No expenses yet this month.</div>';
-  keys.forEach(function(k){h+='<div class="cat"><span>'+esc(k)+"</span><span>"+money(by[k])+'</span></div><div class="bar"><i style="width:'+Math.round(by[k]/exp*100)+'%"></i></div>'});
+  else h+='<div class="sub" style="margin-bottom:8px">Tap a category to set a monthly limit.</div>';
+  keys.forEach(function(k){
+    var b=D.bud[k],pc=b?Math.min(100,Math.round(by[k]/b*100)):(exp?Math.round(by[k]/exp*100):0),over=b&&by[k]>b;
+    h+='<div class="bud" data-bud="'+esc(k)+'"><div class="cat"><span>'+esc(k)+"</span><span>"+money(by[k])+(b?" of "+money(b):"")+'</span></div><div class="bar"><i style="width:'+pc+'%"></i></div>'+(b?'<div class="sub" style="margin:-6px 0 10px;color:'+(over?"var(--exp)":"var(--mute)")+'">'+(over?money(by[k]-b)+" over the limit":money(b-by[k])+" left")+"</div>":"")+"</div>";
+  });
   h+='</div><div class="card"><h2>Daily entries</h2>';
   if(!list.length)h+='<div class="empty">Nothing logged for this month.</div>';
   else h+='<div class="sub">Tap an entry to edit it.</div>';
@@ -251,7 +294,8 @@ function renderMonth(){
     h+='<div class="day"><span>'+MN[+d.slice(5,7)-1]+" "+(+d.slice(8))+'</span><span>'+(net<0?"−":"+")+money(net)+"</span></div>";
     di.forEach(function(x){h+='<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+(x.note?"<span>"+esc(x.note)+"</span>":"")+'</div><b class="'+(x.type==="i"?"inc":"exp")+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'});
   });
-  $("#view").innerHTML=h+"</div>";
+  $("#view").innerHTML=h+"</div></div>";
+  $("#q").oninput=function(){qv=this.value;doSearch()};doSearch();
   $("#pv").onclick=function(){shift(-1)};$("#nx").onclick=function(){shift(1)};
 }
 function shift(n){var y=+cur.slice(0,4),m=+cur.slice(5)-1+n;if(m<0){m=11;y--}if(m>11){m=0;y++}cur=y+"-"+String(m+1).padStart(2,"0");render()}
@@ -271,39 +315,61 @@ function renderYear(){
 }
 
 function renderDebts(){
-  var tot=D.debts.reduce(function(s,x){return s+x.bal},0),t=today(),n=D.debts.length;
-  var h='<div class="card"><div class="sub">Total you still owe</div><div class="net exp">'+money(tot)+'</div><div class="sub">'+n+' debt'+(n===1?"":"s")+'. Kept apart from your income and expenses.</div></div>';
-  h+='<div class="card"><h2>Add a debt</h2><input id="dn" type="text" maxlength="40" placeholder="Name (e.g. Bank loan)" aria-label="Debt name" style="margin-bottom:8px"><div class="row"><select id="dk" aria-label="Kind of debt">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add debt</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
-  h+='<div class="card"><h2>Your debts</h2>';
-  if(!n)h+='<div class="empty">No debts added yet.</div>';
+  var tot=D.debts.reduce(function(s,x){return s+x.bal},0),t=today(),n=D.debts.length,pm=0;D.debts.forEach(function(x){x.pays.forEach(function(q){if(q.date.slice(0,7)===t.slice(0,7))pm+=q.amount})});
+  var h='<div class="card"><div class="sub">Total you still owe</div><div class="net exp">'+money(tot)+'</div><div class="sub">'+n+' liabilit'+(n===1?"y":"ies")+'. Kept apart from your income and expenses.</div><div class="sub">Paid this month: <b>'+money(pm)+'</b></div></div>';
+  h+='<div class="card"><h2>Add a liability</h2><button type="button" class="catbar" data-act="lenbar"><span class="k">Name</span><b id="lenlabel"></b><span>▾</span></button><div id="lenpanel" class="panel" hidden><div id="lenchips" class="chips"></div><div class="addcat"><input id="newlen" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" data-act="addlen">Add</button></div><button type="button" class="link" data-act="lenedit">Edit list</button></div><div class="row"><select id="dk" aria-label="Kind of liability">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add liability</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
+  h+='<div class="card"><h2>Your liabilities</h2>';
+  if(!n)h+='<div class="empty">No liabilities added yet.</div>';
   D.debts.slice().sort(function(a,b){return (a.due||"9999")<(b.due||"9999")?-1:1}).forEach(function(x){
     var od=x.due&&x.due<t&&x.bal>0;
     h+='<div class="debt"><div class="h"><b>'+esc(x.name)+'</b><span class="sub">'+esc(x.kind)+'</span></div><div class="big '+(x.bal>0?"exp":"inc")+'">'+(x.bal>0?money(x.bal):"Paid off")+'</div><div class="sub">Paid so far '+money(x.paid)+(x.due?" · Due "+fmtDate(x.due):"")+(od?' · <b class="exp">Overdue</b>':"")+"</div>";
-    if(payId===x.id)h+='<div class="payrow"><input id="pa" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Payment amount" aria-label="Payment amount"><label class="chk"><input type="checkbox" id="pc" checked> Also count it as an expense today</label><button class="add" data-act="paysave" data-id="'+esc(x.id)+'">Save payment</button></div>';
-    h+='<div class="acts">'+(x.bal>0?'<button data-act="paytoggle" data-id="'+esc(x.id)+'">'+(payId===x.id?"Cancel":"Record payment")+"</button>":"")+'<button data-act="debtdel" data-id="'+esc(x.id)+'">Delete</button></div></div>';
+    if(histId===x.id)h+='<div>'+x.pays.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(q){return '<div class="rec"><span>'+fmtDate(q.date)+" · "+money(q.amount)+(q.eid?" · counted as expense":"")+'</span><button data-act="paydel" data-id="'+esc(x.id)+'" data-pid="'+esc(q.id)+'" aria-label="Delete payment">×</button></div>'}).join("")+"</div>";
+    if(payId===x.id)h+='<div class="payrow"><input id="pa" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Payment amount" aria-label="Payment amount"><input id="pd" type="date" aria-label="Payment date" value="'+t+'"><label class="chk"><input type="checkbox" id="pc" checked> Also count it as an expense today</label><button class="add" data-act="paysave" data-id="'+esc(x.id)+'">Save payment</button></div>';
+    h+='<div class="acts">'+(x.bal>0?'<button data-act="paytoggle" data-id="'+esc(x.id)+'">'+(payId===x.id?"Cancel":"Record payment")+"</button>":"")+(x.pays.length?'<button data-act="hist" data-id="'+esc(x.id)+'">History ('+x.pays.length+")</button>":"")+'<button data-act="debtdel" data-id="'+esc(x.id)+'">Delete</button></div></div>';
   });
-  $("#view").innerHTML=h+"</div>";
+  $("#view").innerHTML=h+"</div>";fillLenders();
 }
 
 $("#view").addEventListener("click",function(e){
   var d=e.target.closest("[data-del]");if(d){delEntry(d.getAttribute("data-del"));return}
   var ed=e.target.closest("[data-edit]");if(ed){startEdit(ed.getAttribute("data-edit"));return}
   var r=e.target.closest("[data-m]");if(r){cur=r.getAttribute("data-m");setMode("m");window.scrollTo(0,0);return}
+  var lx=e.target.closest("[data-lx]");
+  if(lx){var nm=lx.getAttribute("data-lx");D.lenders=D.lenders.filter(function(c){return c!==nm});save();fillLenders();return}
+  var lc=e.target.closest("[data-len]");
+  if(lc){lenVal=lc.getAttribute("data-len");fillLenders();if(!lenEdit)lenPanel(false);return}
+  var bd=e.target.closest("[data-bud]");
+  if(bd){var bk=bd.getAttribute("data-bud"),bv=prompt("Monthly limit for "+bk+" ("+D.cur+"). Enter 0 to remove.",D.bud[bk]||"");if(bv===null)return;var bn=parseFloat(bv);if(bn>0)D.bud[bk]=r2(bn);else delete D.bud[bk];save();render();return}
   var a=e.target.closest("[data-act]");if(!a)return;
   var act=a.getAttribute("data-act"),id=a.getAttribute("data-id");
   var x=D.debts.filter(function(z){return z.id===id})[0];
+  if(act==="hist"){histId=histId===id?null:id;render();return}
+  if(act==="paydel"&&x){
+    var pid=a.getAttribute("data-pid"),pp=x.pays.filter(function(q){return q.id===pid})[0];
+    if(pp&&confirm("Delete this payment of "+money(pp.amount)+"? The balance goes back up"+(pp.eid?" and its expense entry is removed":"")+".")){
+      x.pays=x.pays.filter(function(q){return q.id!==pid});x.bal=r2(x.bal+pp.amount);x.paid=r2(Math.max(0,x.paid-pp.amount));
+      if(pp.eid)D.entries=D.entries.filter(function(e){return e.id!==pp.eid});
+      save();render();
+    }
+    return;
+  }
+  if(act==="lenbar"){lenPanel($("#lenpanel").hidden);return}
+  if(act==="addlen"){addLender();return}
+  if(act==="lenedit"){lenEdit=!lenEdit;a.textContent=lenEdit?"Done":"Edit list";fillLenders();return}
   if(act==="adddebt"){
-    var name=$("#dn").value.trim(),amt=parseFloat($("#da").value);
-    if(!name){$("#dmsg").textContent="Enter a name for this debt.";return}
+    var name=lenVal,amt=parseFloat($("#da").value);
+    if(!name){$("#dmsg").textContent="Choose or add a name first.";return}
     if(!(amt>0)){$("#dmsg").textContent="Enter the amount owed.";return}
-    D.debts.push({id:uid(),name:name,kind:$("#dk").value,bal:r2(amt),paid:0,due:$("#dd").value||""});
-    save();render();toast("Debt added");
+    D.debts.push({id:uid(),name:name,kind:$("#dk").value,bal:r2(amt),paid:0,due:$("#dd").value||"",pays:[]});
+    lenEdit=false;save();render();toast("Liability added");
   }else if(act==="paytoggle"){payId=payId===id?null:id;render()}
   else if(act==="paysave"&&x){
     var p=parseFloat($("#pa").value);
     if(!(p>0)){toast("Enter a payment amount.");return}
     p=Math.min(r2(p),x.bal);x.bal=r2(x.bal-p);x.paid=r2(x.paid+p);
-    if($("#pc").checked)D.entries.push({id:uid(),type:"e",amount:p,cat:"Debt payment",date:today(),note:x.name.slice(0,60)});
+    var pdt=$("#pd").value||today(),eid="";
+    if($("#pc").checked){eid=uid();D.entries.push({id:eid,type:"e",amount:p,cat:"Liability payment",date:pdt,note:x.name.slice(0,60)})}
+    x.pays.push({id:uid(),date:pdt,amount:p,eid:eid});
     payId=null;save();render();toast("Payment recorded: "+money(p));
   }else if(act==="debtdel"&&x){
     if(confirm("Delete “"+x.name+"”? Past expenses you logged for it stay.")){D.debts=D.debts.filter(function(z){return z.id!==id});save();render()}
@@ -325,14 +391,90 @@ $("#file").onchange=function(){
   rd.onload=function(){
     var n=null;try{n=norm(JSON.parse(rd.result))}catch(e){}
     if(!n||!Array.isArray(JSON.parse(rd.result).entries)){alert("That file isn’t a Daily Ledger backup.");return}
-    if(confirm("Replace everything on this device with this backup ("+n.entries.length+" entries, "+n.debts.length+" debts)?")){
-      D=n;save();$("#cursym").value=D.cur;resetForm();catVal="";setType(type);setMode(mode);toast("Backup restored.");
+    if(confirm("Replace everything on this device with this backup ("+n.entries.length+" entries, "+n.debts.length+" liabilities)?")){
+      D=n;runRec();save();$("#cursym").value=D.cur;resetForm();catVal="";setType(type);setMode(mode);toast("Backup restored.");
     }
   };
   rd.readAsText(f);
 };
 
-setType("e");render();
+var qv="";
+function runRec(){
+  var t=today(),ch=false;
+  D.rec.forEach(function(r){
+    for(var g=0;g<240;g++){
+      var y=+r.next.slice(0,4),m=+r.next.slice(5),dim=new Date(y,m,0).getDate(),dt=r.next+"-"+String(Math.min(r.day,dim)).padStart(2,"0");
+      if(dt>t)break;
+      D.entries.push({id:uid(),type:r.type,amount:r.amount,cat:r.cat,date:dt,note:r.note});ch=true;
+      m++;if(m>12){m=1;y++}r.next=y+"-"+String(m).padStart(2,"0");
+    }
+  });
+  if(ch)save();return ch;
+}
+$("#recs").onclick=function(e){var b=e.target.closest("[data-rd]");if(b){var id=b.getAttribute("data-rd");D.rec=D.rec.filter(function(r){return r.id!==id});save();render();toast("Repeat stopped. Past entries stay.")}};
+function itemHtml(x){return '<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+"<span>"+fmtDate(x.date)+(x.note?" · "+esc(x.note):"")+'</span></div><b class="'+(x.type==="i"?"inc":"exp")+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'}
+function doSearch(){
+  var q=qv.trim().toLowerCase(),res=$("#res"),mon=$("#mon");if(!res||!mon)return;
+  if(!q){res.innerHTML="";mon.hidden=false;return}
+  var l=D.entries.filter(function(x){return x.cat.toLowerCase().indexOf(q)>=0||x.note.toLowerCase().indexOf(q)>=0}).sort(function(a,b){return a.date<b.date?1:-1});
+  var h='<div class="card"><h2>'+l.length+" result"+(l.length===1?"":"s")+"</h2>";
+  if(l.length)h+='<div class="sub">Expenses '+money(sum(l,"e"))+" · Income "+money(sum(l,"i"))+"</div>";
+  l.slice(0,100).forEach(function(x){h+=itemHtml(x)});
+  res.innerHTML=h+"</div>";mon.hidden=true;
+}
+function dl(name,type,text){var b=new Blob([text],{type:type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},3000)}
+$("#csv").onclick=function(){
+  var q=function(s){s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  var rows=["Date,Type,Category,Amount,Note"].concat(D.entries.slice().sort(function(a,b){return a.date<b.date?-1:1}).map(function(x){return [x.date,x.type==="i"?"Income":"Expense",q(x.cat),x.amount,q(x.note)].join(",")}));
+  dl("daily-ledger-"+today()+".csv","text/csv;charset=utf-8","\ufeff"+rows.join("\r\n"));toast("CSV saved to your downloads.");
+};
+function parseImp(t){
+  var ok=[],bad=0;
+  t.split(/\r?\n/).forEach(function(line){
+    line=line.trim();if(!line||line[0]==="#")return;
+    var p=line.split("|").map(function(s){return s.trim()}),ty=(p[1]||"").toLowerCase()[0],a=parseFloat((p[2]||"").replace(/,/g,""));
+    if(/^\d{4}-\d{2}-\d{2}$/.test(p[0])&&(ty==="e"||ty==="i")&&a>0&&p[3])ok.push({id:uid(),type:ty,amount:r2(a),cat:p[3].slice(0,24),date:p[0],note:p.slice(4).join(" | ").slice(0,60)});else bad++;
+  });
+  return {ok:ok,bad:bad};
+}
+$("#imp").onclick=function(){$("#impbox").hidden=!$("#impbox").hidden};
+$("#imptxt").oninput=function(){var r=parseImp(this.value);$("#impprev").textContent=this.value.trim()?r.ok.length+" ready to add"+(r.bad?", "+r.bad+" line(s) skipped":"")+".":""};
+$("#impgo").onclick=function(){
+  var r=parseImp($("#imptxt").value);if(!r.ok.length){toast("Nothing to import. Check the text.");return}
+  r.ok.forEach(function(x,i){x.id=x.id+i;D.entries.push(x)});save();
+  $("#imptxt").value="";$("#impprev").textContent="";$("#impbox").hidden=true;fillCats();render();toast(r.ok.length+" entries added");
+};
+async function sha(s){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("daily-ledger:"+s));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function lockNow(){if(D.pin){$("#lock").hidden=false;$("#pinu").value="";$("#pinu").focus()}}
+$("#unlock").onclick=async function(){var h=await sha($("#pinu").value);if(h===D.pin){$("#lock").hidden=true;$("#lmsg").textContent=""}else{$("#lmsg").textContent="Wrong PIN. Try again.";$("#pinu").value=""}};
+$("#pinu").addEventListener("keydown",function(e){if(e.key==="Enter")$("#unlock").click()});
+$("#pinbtn").onclick=async function(){
+  var v=$("#pinin").value.trim(),m=$("#pinmsg");
+  if(D.pin){if(await sha(v)===D.pin){D.pin="";save();m.textContent="PIN removed."}else m.textContent="Enter your current PIN, then tap Remove PIN."}
+  else if(/^\d{4,6}$/.test(v)){D.pin=await sha(v);save();m.textContent="PIN set. The app will ask for it when you open it."}
+  else m.textContent="Use 4 to 6 digits.";
+  $("#pinin").value="";render();
+};
+$("#gear").onclick=function(){var c=$("#setcard");c.hidden=!c.hidden;this.setAttribute("aria-expanded",c.hidden?"false":"true");if(!c.hidden)window.scrollTo(0,0)};
+var lenVal="",lenEdit=false;
+function fillLenders(){
+  var b=$("#lenchips");if(!b)return;
+  var l=D.lenders;if(l.indexOf(lenVal)<0)lenVal=l[0]||"";
+  $("#lenlabel").textContent=lenVal||"Choose a name";
+  b.innerHTML=l.map(function(c){return '<button type="button" data-len="'+esc(c)+'" class="'+(c===lenVal?"on":"")+'">'+esc(c)+(lenEdit?' <span data-lx="'+esc(c)+'">×</span>':"")+"</button>"}).join("");
+}
+function lenPanel(open){$("#lenpanel").hidden=!open}
+function addLender(){
+  var v=$("#newlen").value.trim().replace(/\s+/g," ");if(!v)return;
+  var ex=D.lenders.filter(function(c){return c.toLowerCase()===v.toLowerCase()})[0];
+  if(!ex){D.lenders.push(v);save()}
+  lenVal=ex||v;$("#newlen").value="";fillLenders();lenPanel(false);
+}
+$("#view").addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="newlen"){e.preventDefault();addLender()}});
+var hid=0;
+document.addEventListener("visibilitychange",function(){if(document.hidden)hid=Date.now();else{if(D.pin&&hid&&Date.now()-hid>60000)lockNow();if(runRec())render()}});
+lockNow();
+runRec();setType("e");render();
 if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 </script>
 </body>
