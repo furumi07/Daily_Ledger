@@ -332,9 +332,9 @@ function renderYear(){
 function renderDebts(){
   var tot=D.debts.reduce(function(s,x){return s+x.bal},0),t=today(),n=D.debts.length,pm=0;D.debts.forEach(function(x){x.pays.forEach(function(q){if(q.date.slice(0,7)===t.slice(0,7))pm+=q.amount})});
   var h='<div class="card"><div class="sub">Total you still owe</div><div class="net exp">'+money(tot)+'</div><div class="sub">'+n+' liabilit'+(n===1?"y":"ies")+'. Kept apart from your income and expenses.</div><div class="sub">Paid this month: <b>'+money(pm)+'</b></div></div>';
+  h+=dueCard();
   h+=owedCard("Owed by type",groupBy(function(l){return l.kind},function(l){return l.kind}),tot)+owedCard("Owed by name",groupBy(function(l){return l.name.toLowerCase()},function(l){return l.name}),tot);
   h+='<div class="card"><h2>Add a liability</h2><button type="button" class="catbar" data-act="lenbar"><span class="k">Name</span><b id="lenlabel"></b><span>▾</span></button><div id="lenpanel" class="panel" hidden><div id="lenchips" class="chips"></div><div class="addcat"><input id="newlen" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" data-act="addlen">Add</button></div><button type="button" class="link" data-act="lenedit">Edit list</button></div><div class="row"><select id="dk" aria-label="Kind of liability">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add liability</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
-  h+=dueCard();
   h+='<div class="card"><h2>Your liabilities</h2>';
   if(!n)h+='<div class="empty">No liabilities added yet.</div>';
   D.debts.slice().sort(function(a,b){return (a.due||"9999")<(b.due||"9999")?-1:1}).forEach(function(x){
