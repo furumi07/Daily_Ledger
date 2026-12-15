@@ -87,6 +87,9 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 .top{display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px}
 .top h1{margin:0}
 #gear{border:1px solid var(--line);background:var(--card);width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.tg{font-style:normal;font-size:12px;padding:1px 8px;border-radius:10px;margin-right:6px;color:var(--accink)}
+.tg.ok{background:var(--inc)}
+.tg.bad{background:var(--exp)}
 </style>
 </head>
 <body>
@@ -307,7 +310,7 @@ function renderMonth(){
   Object.keys(days).sort().reverse().forEach(function(d){
     var di=days[d],net=sum(di,"i")-sum(di,"e");
     h+='<div class="day"><span>'+MN[+d.slice(5,7)-1]+" "+(+d.slice(8))+'</span><span>'+(net<0?"−":"+")+money(net)+"</span></div>";
-    di.forEach(function(x){h+='<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+((x.note||x.pay)?"<span>"+esc([payLbl(x),x.note].filter(Boolean).join(" · "))+"</span>":"")+'</div><b class="'+(x.type==="i"?"inc":"exp")+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'});
+    di.forEach(function(x){h+='<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+((x.note||x.pay)?"<span>"+tagHtml(x)+esc([payLbl(x),x.note].filter(Boolean).join(" · "))+"</span>":"")+'</div><b class="'+amtCls(x)+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'});
   });
   $("#view").innerHTML=h+"</div></div>";
   $("#q").oninput=function(){qv=this.value;doSearch()};doSearch();
@@ -437,7 +440,7 @@ function runRec(){
   if(ch)save();return ch;
 }
 $("#recs").onclick=function(e){var b=e.target.closest("[data-rd]");if(b){var id=b.getAttribute("data-rd");D.rec=D.rec.filter(function(r){return r.id!==id});save();render();toast("Repeat stopped. Past entries stay.")}};
-function itemHtml(x){return '<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+"<span>"+fmtDate(x.date)+(x.pay?" · "+payLbl(x):"")+(x.note?" · "+esc(x.note):"")+'</span></div><b class="'+(x.type==="i"?"inc":"exp")+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'}
+function itemHtml(x){return '<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+"<span>"+tagHtml(x)+fmtDate(x.date)+(x.pay?" · "+payLbl(x):"")+(x.note?" · "+esc(x.note):"")+'</span></div><b class="'+amtCls(x)+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'}
 function doSearch(){
   var q=qv.trim().toLowerCase(),res=$("#res"),mon=$("#mon");if(!res||!mon)return;
   if(!q){res.innerHTML="";mon.hidden=false;return}
@@ -553,6 +556,14 @@ $("#dupmerge").onclick=function(){
 };
 $("#dupadd").onclick=function(){$("#dupbox").hidden=true;dupOk=true;$("#save").click()};
 $("#dupno").onclick=function(){$("#dupbox").hidden=true};
+function payState(x){
+  if(x.type==="i")return x.pay?"rec":"";
+  if(x.pay==="cash"||x.pay==="bank")return "paid";
+  if(x.pay==="card"||x.pay==="loan"){var l=x.lid?D.debts.filter(function(z){return z.id===x.lid})[0]:null;return l&&l.bal<=0?"off":"owed"}
+  return "";
+}
+function tagHtml(x){var t=payState(x);return t==="rec"?'<em class="tg ok">✓ Received</em>':t==="paid"?'<em class="tg ok">✓ Paid</em>':t==="off"?'<em class="tg ok">✓ Paid off</em>':t==="owed"?'<em class="tg bad">Owed</em>':""}
+function amtCls(x){var t=payState(x);return x.type==="i"?"inc":(t==="paid"||t==="off")?"":"exp"}
 function payLbl(x){var m={cash:"Cash",bank:x.type==="i"?"Bank":"Debit",card:"Credit card",loan:"Loan"};return x.pay?m[x.pay]:""}
 function liabFx(e,sg){
   if(e.type!=="e"||!e.lid)return;
