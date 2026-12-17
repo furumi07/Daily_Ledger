@@ -103,7 +103,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   <h2>Starting balances</h2><div class="row"><input id="ocash" type="number" inputmode="decimal" placeholder="Cash on hand" aria-label="Starting cash"><input id="obank" type="number" inputmode="decimal" placeholder="Bank balance" aria-label="Starting bank balance"></div>
   <div class="row"><button class="btn" id="bk">Back up</button><button class="btn" id="rs">Restore</button></div>
   <input id="file" type="file" accept="application/json,.json" hidden>
-  <div class="row"><button class="btn" id="csv">Export CSV</button><button class="btn" id="imp">Import entries</button></div>
+  <div class="row"><button class="btn" id="csv">Export to Excel</button><button class="btn" id="imp">Import entries</button></div>
   <div id="impbox" hidden><textarea id="imptxt" placeholder="Paste the import text here" aria-label="Import text"></textarea><div class="sub" id="impprev"></div><button class="add" id="impgo" style="margin-top:8px">Add entries</button></div>
   <div class="sub" id="bkinfo"></div>
   <h2 style="margin-top:16px">Repeating entries</h2><div id="recs"></div>
@@ -167,7 +167,7 @@ function norm(d){
   });
   (Array.isArray(d.debts)?d.debts:[]).forEach(function(x){
     if(x&&typeof x.id==="string"&&typeof x.name==="string"&&typeof x.bal==="number")
-      o.debts.push({id:x.id,name:x.name.slice(0,40),kind:KINDS.indexOf(x.kind)>=0?x.kind:KINDS[0],bal:Math.max(0,x.bal),paid:typeof x.paid==="number"?x.paid:0,due:typeof x.due==="string"?x.due.slice(0,10):"",on:typeof x.on==="string"?x.on.slice(0,10):"",memo:typeof x.memo==="string"?x.memo.slice(0,60):"",pays:(Array.isArray(x.pays)?x.pays:[]).filter(function(q){return q&&typeof q.id==="string"&&typeof q.amount==="number"&&typeof q.date==="string"}).map(function(q){return {id:q.id,date:q.date.slice(0,10),amount:q.amount,eid:typeof q.eid==="string"?q.eid:"",src:q.src==="cash"||q.src==="bank"?q.src:""}})});
+      o.debts.push({id:x.id,name:x.name.slice(0,40),kind:KINDS.indexOf(x.kind)>=0?x.kind:KINDS[0],bal:Math.max(0,x.bal),paid:typeof x.paid==="number"?x.paid:0,due:typeof x.due==="string"?x.due.slice(0,10):"",on:typeof x.on==="string"?x.on.slice(0,10):"",recv:x.recv==="cash"||x.recv==="bank"?x.recv:"",recvAmt:typeof x.recvAmt==="number"?x.recvAmt:0,memo:typeof x.memo==="string"?x.memo.slice(0,60):"",pays:(Array.isArray(x.pays)?x.pays:[]).filter(function(q){return q&&typeof q.id==="string"&&typeof q.amount==="number"&&typeof q.date==="string"}).map(function(q){return {id:q.id,date:q.date.slice(0,10),amount:q.amount,eid:typeof q.eid==="string"?q.eid:"",src:q.src==="cash"||q.src==="bank"?q.src:""}})});
   });
   if(d.bud&&typeof d.bud==="object")Object.keys(d.bud).forEach(function(k){var v=d.bud[k];if(typeof v==="number"&&v>0)o.bud[k.slice(0,24)]=v});
   (Array.isArray(d.rec)?d.rec:[]).forEach(function(x){
@@ -291,11 +291,12 @@ function render(){
 
 function renderMonth(){
   var list=D.entries.filter(function(x){return x.date.slice(0,7)===cur});
-  var inc=sum(list,"i"),exp=sum(list,"e"),y=+cur.slice(0,4),m=+cur.slice(5)-1;
+  var inc=sum(list,"i"),exp=psum(list),cr=csum(list),y=+cur.slice(0,4),m=+cur.slice(5)-1;
   var h='<input id="q" type="search" placeholder="Search all entries" aria-label="Search entries" value="'+esc(qv)+'" style="margin-bottom:12px"><div id="res"></div><div id="mon"><div class="nav"><button id="pv" aria-label="Previous month">‹</button><b>'+MF[m]+" "+y+'</b><button id="nx" aria-label="Next month">›</button></div>';
-  h+='<div class="card"><div class="sub">Left this month</div>'+netHtml(inc-exp)+'<div class="pair"><div><span class="sub">Income</span><b class="inc">'+money(inc)+'</b></div><div><span class="sub">Expenses</span><b class="exp">'+money(exp)+"</b></div></div></div>";
+  var ac0=accts();
+  h+='<div class="card"><div class="sub">Money you have now</div>'+netHtml(ac0.cash+ac0.bank)+'<div class="sub">Cash '+(ac0.cash<0?"−":"")+money(ac0.cash)+" · Bank "+(ac0.bank<0?"−":"")+money(ac0.bank)+'</div><div class="sub" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">This month, '+MF[m]+" "+y+'</div><div class="pair" style="grid-template-columns:repeat(3,1fr);margin-top:6px;padding-top:0;border-top:0"><div><span class="sub">Income</span><b class="inc">'+money(inc)+'</b></div><div><span class="sub">Paid</span><b class="exp">'+money(exp)+'</b></div><div><span class="sub">Difference</span><b>'+(inc-exp<0?"−":"")+money(inc-exp)+"</b></div></div>"+(cr>0?'<div style="margin-top:10px;padding:8px 10px;background:var(--bg);border-radius:8px;font-size:14px"><b>On credit '+money(cr)+'</b><div class="sub">Not deducted until you pay it</div></div>':"")+"</div>";
   h+=acctHtml();
-  var by={};list.filter(function(x){return x.type==="e"}).forEach(function(x){by[x.cat]=(by[x.cat]||0)+x.amount});
+  var by={};list.filter(function(x){return x.type==="e"&&x.pay!=="card"&&x.pay!=="loan"}).forEach(function(x){by[x.cat]=(by[x.cat]||0)+x.amount});
   Object.keys(D.bud).forEach(function(k){if(!(k in by))by[k]=0});
   var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
   h+='<div class="card"><div class="h" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">Where the money went</h2><button type="button" class="btn" style="width:auto;padding:6px 12px;font-size:13px" data-act="limtoggle">'+(limOpen?"Done":"Set a limit")+'</button></div>'+(limOpen?limList():"");
@@ -310,7 +311,7 @@ function renderMonth(){
   else h+='<div class="sub">Tap an entry to edit it.</div>';
   var days={};list.forEach(function(x){(days[x.date]=days[x.date]||[]).push(x)});
   Object.keys(days).sort().reverse().forEach(function(d){
-    var di=days[d],net=sum(di,"i")-sum(di,"e");
+    var di=days[d],net=sum(di,"i")-psum(di);
     h+='<div class="day"><span>'+MN[+d.slice(5,7)-1]+" "+(+d.slice(8))+'</span><span>'+(net<0?"−":"+")+money(net)+"</span></div>";
     di.forEach(function(x){h+='<div class="item" data-edit="'+esc(x.id)+'"><div class="t">'+esc(x.cat)+((x.note||x.pay)?"<span>"+tagHtml(x)+esc([payLbl(x),x.note].filter(Boolean).join(" · "))+"</span>":"")+'</div><b class="'+amtCls(x)+'">'+(x.type==="i"?"+":"−")+money(x.amount)+'</b><button data-del="'+esc(x.id)+'" aria-label="Delete entry">×</button></div>'});
   });
@@ -322,10 +323,10 @@ function shift(n){var y=+cur.slice(0,4),m=+cur.slice(5)-1+n;if(m<0){m=11;y--}if(
 
 function renderYear(){
   var list=D.entries.filter(function(x){return x.date.slice(0,4)===String(yr)});
-  var inc=sum(list,"i"),exp=sum(list,"e"),mx=1,mo=[];
-  for(var i=0;i<12;i++){var p=yr+"-"+String(i+1).padStart(2,"0"),l=list.filter(function(x){return x.date.slice(0,7)===p});var a=sum(l,"i"),b=sum(l,"e");mo.push({p:p,i:a,e:b});mx=Math.max(mx,a,b)}
+  var inc=sum(list,"i"),exp=psum(list),mx=1,mo=[];
+  for(var i=0;i<12;i++){var p=yr+"-"+String(i+1).padStart(2,"0"),l=list.filter(function(x){return x.date.slice(0,7)===p});var a=sum(l,"i"),b=psum(l);mo.push({p:p,i:a,e:b});mx=Math.max(mx,a,b)}
   var h='<div class="nav"><button id="pv" aria-label="Previous year">‹</button><b>'+yr+'</b><button id="nx" aria-label="Next year">›</button></div>';
-  h+='<div class="card"><div class="sub">Saved this year</div>'+netHtml(inc-exp)+'<div class="pair"><div><span class="sub">Income</span><b class="inc">'+money(inc)+'</b></div><div><span class="sub">Expenses</span><b class="exp">'+money(exp)+"</b></div></div></div>";
+  h+='<div class="card"><div class="sub">Difference this year</div>'+netHtml(inc-exp)+'<div class="pair"><div><span class="sub">Income</span><b class="inc">'+money(inc)+'</b></div><div><span class="sub">Paid</span><b class="exp">'+money(exp)+"</b></div></div></div>";
   h+='<div class="card"><h2>Month by month</h2>';
   mo.forEach(function(r,i){var n=r.i-r.e;
     h+='<div class="mrow" data-m="'+r.p+'"><div class="h"><b>'+MF[i]+'</b><span class="'+(n>=0?"inc":"exp")+'">'+(n<0?"−":"")+money(n)+'</span></div><div class="mb" style="width:'+(r.i/mx*100)+'%;background:var(--inc)"></div><div class="mb" style="width:'+(r.e/mx*100)+'%;background:var(--exp)"></div></div>';
@@ -339,7 +340,7 @@ function renderDebts(){
   var h='<div class="card"><div class="sub">Total you still owe</div><div class="net exp">'+money(tot)+'</div><div class="sub">'+n+' liabilit'+(n===1?"y":"ies")+'. Kept apart from your income and expenses.</div><div class="sub">Paid this month: <b>'+money(pm)+'</b></div></div>';
   h+=dueCard();
   h+=owedCard("Owed by type",groupBy(function(l){return l.kind},function(l){return l.kind}),tot)+owedCard("Owed by name",groupBy(function(l){return l.name.toLowerCase()},function(l){return l.name}),tot);
-  h+='<div class="card"><h2>Add a liability</h2><button type="button" class="catbar" data-act="lenbar"><span class="k">Name</span><b id="lenlabel"></b><span>▾</span></button><div id="lenpanel" class="panel" hidden><div id="lenchips" class="chips"></div><div class="addcat"><input id="newlen" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" data-act="addlen">Add</button></div><button type="button" class="link" data-act="lenedit">Edit list</button></div><div class="row"><select id="dk" aria-label="Kind of liability">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add liability</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
+  h+='<div class="card"><h2>Add a liability</h2><button type="button" class="catbar" data-act="lenbar"><span class="k">Name</span><b id="lenlabel"></b><span>▾</span></button><div id="lenpanel" class="panel" hidden><div id="lenchips" class="chips"></div><div class="addcat"><input id="newlen" type="text" maxlength="40" placeholder="Add a new name" aria-label="New name"><button type="button" data-act="addlen">Add</button></div><button type="button" class="link" data-act="lenedit">Edit list</button></div><div class="row"><select id="dk" aria-label="Kind of liability">'+KINDS.map(function(k){return "<option>"+k+"</option>"}).join("")+'</select><input id="da" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount owed" aria-label="Amount owed"></div><div class="sub" style="margin-bottom:4px">Date borrowed</div><input id="dbd" type="date" value="'+t+'" aria-label="Date borrowed" style="margin-bottom:8px"><div class="sub" style="margin-bottom:4px">Money received into</div><div class="chips" id="rcv"><button type="button" data-rc="cash" class="'+(rcvVal==="cash"?"on":"")+'">Cash</button><button type="button" data-rc="bank" class="'+(rcvVal==="bank"?"on":"")+'">Bank</button><button type="button" data-rc="none" class="'+(rcvVal==="none"?"on":"")+'">Not received</button></div><div class="sub" style="margin-bottom:4px">Due date (optional)</div><input id="dd" type="date" aria-label="Due date (optional)" style="margin-bottom:8px"><button class="add" data-act="adddebt">Add liability</button><div class="sub" id="dmsg" style="min-height:20px;margin-top:6px"></div></div>';
   h+='<div class="card"><h2>Your liabilities</h2>';
   if(!n)h+='<div class="empty">No liabilities added yet.</div>';
   D.debts.slice().sort(function(a,b){return (a.due||"9999")<(b.due||"9999")?-1:1}).forEach(function(x){
@@ -347,13 +348,14 @@ function renderDebts(){
     h+='<div class="debt"><div class="h"><b>'+esc(x.name)+'</b><span class="sub">'+esc(x.kind)+'</span></div><div class="big '+(x.bal>0?"exp":"inc")+'">'+(x.bal>0?money(x.bal):"Paid off")+'</div>'+(x.on?'<div class="sub">From '+fmtDate(x.on)+(x.memo?" · "+esc(x.memo):"")+"</div>":"")+'<div class="sub">Paid so far '+money(x.paid)+(x.due?" · Due "+fmtDate(x.due):"")+(od?' · <b class="exp">Overdue</b>':"")+"</div>";
     if(dueId===x.id)h+='<div class="payrow"><input id="dd2" type="date" aria-label="Due date" value="'+esc(x.due)+'"><button class="add" data-act="duesave" data-id="'+esc(x.id)+'">Save due date</button></div>';
     if(histId===x.id)h+='<div>'+x.pays.slice().sort(function(a,b){return a.date<b.date?1:-1}).map(function(q){return '<div class="rec"><span>'+fmtDate(q.date)+" · "+money(q.amount)+(q.eid?" · counted as expense":"")+'</span><button data-act="paydel" data-id="'+esc(x.id)+'" data-pid="'+esc(q.id)+'" aria-label="Delete payment">×</button></div>'}).join("")+"</div>";
-    if(payId===x.id)h+='<div class="payrow"><input id="pa" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Payment amount" aria-label="Payment amount"><input id="pd" type="date" aria-label="Payment date" value="'+t+'"><select id="ps" aria-label="Paid from"><option value="bank">Paid from bank</option><option value="cash">Paid from cash</option></select><label class="chk"><input type="checkbox" id="pc" '+(x.kind==="Credit card"?"":"checked")+'> Also count it as an expense'+(x.kind==="Credit card"?" (usually no, you already logged the purchases)":"")+'</label><button class="add" data-act="paysave" data-id="'+esc(x.id)+'">Save payment</button></div>';
+    if(payId===x.id)h+='<div class="payrow"><input id="pa" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Payment amount" aria-label="Payment amount"><input id="pd" type="date" aria-label="Payment date" value="'+t+'"><select id="ps" aria-label="Paid from"><option value="bank">Paid from bank</option><option value="cash">Paid from cash</option></select><label class="chk"><input type="checkbox" id="pc" '+(x.recv?"":"checked")+'> Also count it as an expense</label><div class="sub">'+(x.recv?"Left empty for borrowed money, since it wasn’t counted as income.":"Counts as money you paid this month.")+'</div><button class="add" data-act="paysave" data-id="'+esc(x.id)+'">Save payment</button></div>';
     h+='<div class="acts">'+(x.bal>0?'<button data-act="paytoggle" data-id="'+esc(x.id)+'">'+(payId===x.id?"Cancel":"Record payment")+"</button>":"")+(x.pays.length?'<button data-act="hist" data-id="'+esc(x.id)+'">History ('+x.pays.length+")</button>":"")+'<button data-act="duedate" data-id="'+esc(x.id)+'">'+(x.due?"Change due date":"Set due date")+"</button>"+(x.due&&x.bal>0?'<button data-act="remind" data-id="'+esc(x.id)+'">Remind me</button>':"")+'<button data-act="debtdel" data-id="'+esc(x.id)+'">Delete</button></div></div>';
   });
   $("#view").innerHTML=h+"</div>";fillLenders();
 }
 
 $("#view").addEventListener("click",function(e){
+  var rc=e.target.closest("[data-rc]");if(rc){rcvVal=rc.getAttribute("data-rc");[].forEach.call(rc.parentNode.children,function(b){b.className=b===rc?"on":""});return}
   var pf=e.target.closest("[data-pf]");if(pf){paidF=pf.getAttribute("data-pf");render();return}
   var d=e.target.closest("[data-del]");if(d){delEntry(d.getAttribute("data-del"));return}
   var ed=e.target.closest("[data-edit]");if(ed){startEdit(ed.getAttribute("data-edit"));return}
@@ -391,8 +393,8 @@ $("#view").addEventListener("click",function(e){
     var name=lenVal,amt=parseFloat($("#da").value);
     if(!name){$("#dmsg").textContent="Choose or add a name first.";return}
     if(!(amt>0)){$("#dmsg").textContent="Enter the amount owed.";return}
-    D.debts.push({id:uid(),name:name,kind:$("#dk").value,bal:r2(amt),paid:0,due:$("#dd").value||"",pays:[]});
-    lenEdit=false;save();render();toast("Liability added");
+    D.debts.push({id:uid(),name:name,kind:$("#dk").value,bal:r2(amt),paid:0,due:$("#dd").value||"",on:$("#dbd").value||today(),recv:rcvVal==="none"?"":rcvVal,recvAmt:rcvVal==="none"?0:r2(amt),memo:"",pays:[]});
+    lenEdit=false;rcvVal="none";save();render();toast("Liability added");
   }else if(act==="paytoggle"){payId=payId===id?null:id;render()}
   else if(act==="paysave"&&x){
     var p=parseFloat($("#pa").value);
@@ -454,11 +456,89 @@ function doSearch(){
   res.innerHTML=h+"</div>";mon.hidden=true;
 }
 function dl(name,type,text){var b=new Blob([text],{type:type}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},3000)}
-$("#csv").onclick=function(){
-  var q=function(s){s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  var rows=["Date,Type,Category,Amount,Note,Account"].concat(D.entries.slice().sort(function(a,b){return a.date<b.date?-1:1}).map(function(x){return [x.date,x.type==="i"?"Income":"Expense",q(x.cat),x.amount,q(x.note),payLbl(x)].join(",")}));
-  dl("daily-ledger-"+today()+".csv","text/csv;charset=utf-8","\ufeff"+rows.join("\r\n"));toast("CSV saved to your downloads.");
-};
+var XL_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBE8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+function crc32(b){var t=crc32.t,c,r=0xFFFFFFFF,i,n,k;if(!t){t=crc32.t=[];for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}for(i=0;i<b.length;i++)r=t[(r^b[i])&255]^(r>>>8);return (r^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  var enc=new TextEncoder(),chunks=[],central=[],off=0;
+  files.forEach(function(f){
+    var nm=enc.encode(f.name),crc=crc32(f.data),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,0,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+    chunks.push(new Uint8Array(h.buffer),nm,f.data);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,f.data.length,true);c.setUint32(24,f.data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer),nm);
+    off+=30+nm.length+f.data.length;
+  });
+  var csz=central.reduce(function(a,x){return a+x.length},0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csz,true);e.setUint32(16,off,true);
+  return new Blob(chunks.concat(central,[new Uint8Array(e.buffer)]),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function xlE(t){return String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function xlSerial(d){return Math.round((Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-Date.UTC(1899,11,30))/864e5)}
+function xlSheet(rows,widths){
+  var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join("")+"</cols><sheetData>";
+  rows.forEach(function(r,ri){
+    var cells="";
+    r.forEach(function(c,ci){
+      if(c===null||c===undefined||c==="")return;
+      var ref=String.fromCharCode(65+ci)+(ri+1);
+      if(typeof c==="number")cells+='<c r="'+ref+'"><v>'+c+"</v></c>";
+      else if(typeof c==="string")cells+='<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xlE(c)+"</t></is></c>";
+      else if(c.d){var sr=xlSerial(c.d);if(sr===sr)cells+='<c r="'+ref+'" s="3"><v>'+sr+"</v></c>"}
+      else if(c.n!==undefined)cells+='<c r="'+ref+'" s="'+c.s+'"><v>'+c.n+"</v></c>";
+      else cells+='<c r="'+ref+'" s="'+c.s+'" t="inlineStr"><is><t xml:space="preserve">'+xlE(c.v)+"</t></is></c>";
+    });
+    x+='<row r="'+(ri+1)+'">'+cells+"</row>";
+  });
+  return x+"</sheetData></worksheet>";
+}
+function xlRows(){
+  var R=[],E=D.entries.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  var tt=function(v){return {s:2,v:v}},hd=function(){return [].map.call(arguments,function(v){return {s:1,v:v}})},dd=function(v){return {d:v}},mo=function(v){return {s:4,n:r2(v)}},mb=function(v){return {s:5,n:r2(v)}},bd=function(v){return {s:6,v:v}};
+  var nm=function(x){var l=x.lid?D.debts.filter(function(z){return z.id===x.lid})[0]:null;return l?l.name:""};
+  var credit=function(l){return l.filter(function(x){return x.type==="e"&&(x.pay==="card"||x.pay==="loan")})};
+  var stat=function(x){return {paid:"Paid",off:"Paid off",owed:"Owed"}[payState(x)]||""};
+  R.push([tt("Daily Ledger export")]);R.push(["Exported on",dd(today()),"Amounts in "+D.cur]);R.push([]);
+  R.push([tt("Monthly summary")]);R.push(hd("Month","Income","Paid expenses","Difference","Bought on credit"));
+  var ms=[],ys=[];E.forEach(function(x){var m=x.date.slice(0,7),y=x.date.slice(0,4);if(ms.indexOf(m)<0)ms.push(m);if(ys.indexOf(y)<0)ys.push(y)});
+  ms.forEach(function(m){var l=E.filter(function(x){return x.date.slice(0,7)===m}),i=sum(l,"i"),e=psum(l);R.push([MF[+m.slice(5)-1]+" "+m.slice(0,4),mo(i),mo(e),mo(i-e),mo(sum(credit(l),"e"))])});
+  R.push([]);R.push([tt("Yearly summary")]);R.push(hd("Year","Income","Paid expenses","Difference","Bought on credit"));
+  ys.forEach(function(y){var l=E.filter(function(x){return x.date.slice(0,4)===y}),i=sum(l,"i"),e=psum(l);R.push([y,mo(i),mo(e),mo(i-e),mo(sum(credit(l),"e"))])});
+  R.push([]);R.push([tt("Expenses")]);R.push(hd("Date","Category","Amount","Paid with","Card or loan name","Note","Status"));
+  var ex=E.filter(function(x){return x.type==="e"});
+  ex.forEach(function(x){R.push([dd(x.date),x.cat,mo(x.amount),payLbl(x),nm(x),x.note,stat(x)])});
+  R.push([bd("Total"),"",mb(sum(ex,"e"))]);
+  R.push([]);R.push([tt("Income")]);R.push(hd("Date","Category","Amount","Received in","Note"));
+  var inc=E.filter(function(x){return x.type==="i"});
+  inc.forEach(function(x){R.push([dd(x.date),x.cat,mo(x.amount),payLbl(x),x.note])});
+  R.push([bd("Total"),"",mb(sum(inc,"i"))]);
+  R.push([]);R.push([tt("Paid transactions")]);R.push(hd("Date","Category","Paid with","Note","Amount"));
+  var pl=paidList().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0}),pt=0;
+  pl.forEach(function(x){pt+=x.amount;R.push([dd(x.date),x.cat,x.method,x.note,mo(x.amount)])});
+  R.push([bd("Total"),"","","",mb(pt)]);
+  R.push([]);R.push([tt("Liabilities")]);R.push(hd("Name","Type","Date added","Due date","Still owed","Paid so far","Note"));
+  var tb=0,tp=0;
+  D.debts.slice().sort(function(a,b){return (a.due||"9999")<(b.due||"9999")?-1:1}).forEach(function(l){tb+=l.bal;tp+=l.paid;R.push([l.name,l.kind,l.on?dd(l.on):"",l.due?dd(l.due):"",mo(l.bal),mo(l.paid),l.memo||""])});
+  R.push([bd("Total you still owe"),"","","",mb(tb),mb(tp)]);
+  R.push([]);R.push([tt("Liability payments")]);R.push(hd("Date","Liability","Amount","Paid from","Counted as expense"));
+  var lp=[];D.debts.forEach(function(l){l.pays.forEach(function(q){lp.push({d:q.date,n:l.name,a:q.amount,f:q.src==="cash"?"Cash":q.src==="bank"?"Bank":"",c:q.eid?"Yes":"No"})})});
+  lp.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0}).forEach(function(q){R.push([dd(q.d),q.n,mo(q.a),q.f,q.c])});
+  var ac=accts(),cards=D.debts.filter(function(l){return l.kind==="Credit card"}).reduce(function(a,l){return a+l.bal},0);
+  R.push([]);R.push([tt("Accounts")]);R.push(hd("Account","Balance"));
+  R.push(["Cash",mo(ac.cash)]);R.push(["Bank",mo(ac.bank)]);R.push(["Owed on credit cards",mo(cards)]);
+  return R;
+}
+function xlBlob(){
+  var enc=new TextEncoder(),f=function(n,t){return {name:n,data:enc.encode(t)}},H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipStore([
+    f("[Content_Types].xml",H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+    f("_rels/.rels",H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    f("xl/workbook.xml",H+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Daily Ledger" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    f("xl/_rels/workbook.xml.rels",H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+    f("xl/styles.xml",XL_STYLES),
+    f("xl/worksheets/sheet1.xml",xlSheet(xlRows(),[22,20,16,18,20,28,16]))
+  ]);
+}
+$("#csv").onclick=function(){dl("daily-ledger-"+today()+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",xlBlob());toast("Excel file saved to your downloads.")};
 function parseImp(t){
   var ok=[],bad=0;
   t.split(/\r?\n/).forEach(function(line){
@@ -587,6 +667,9 @@ function renderPaid(){
   $("#view").innerHTML=h+"</div>";
   $("#pv").onclick=function(){shift(-1)};$("#nx").onclick=function(){shift(1)};
 }
+function psum(l){return l.filter(function(x){return x.type==="e"&&x.pay!=="card"&&x.pay!=="loan"}).reduce(function(s,x){return s+x.amount},0)}
+function csum(l){return l.filter(function(x){return x.type==="e"&&(x.pay==="card"||x.pay==="loan")}).reduce(function(s,x){return s+x.amount},0)}
+var rcvVal="none";
 function payState(x){
   if(x.type==="i")return x.pay?"rec":"";
   if(x.pay==="cash"||x.pay==="bank")return "paid";
@@ -624,7 +707,7 @@ function accts(){
   var c=D.open.cash,b=D.open.bank;
   D.entries.forEach(function(x){var sg=x.type==="i"?1:-1;if(x.pay==="cash")c+=sg*x.amount;else if(x.pay==="bank")b+=sg*x.amount});
   D.xf.forEach(function(t){if(t.dir==="bc"){b-=t.amount;c+=t.amount}else{c-=t.amount;b+=t.amount}});
-  D.debts.forEach(function(l){l.pays.forEach(function(p){if(!p.eid){if(p.src==="cash")c-=p.amount;else if(p.src==="bank")b-=p.amount}})});
+  D.debts.forEach(function(l){if(l.recv==="cash")c+=l.recvAmt;else if(l.recv==="bank")b+=l.recvAmt;l.pays.forEach(function(p){if(!p.eid){if(p.src==="cash")c-=p.amount;else if(p.src==="bank")b-=p.amount}})});
   return {cash:c,bank:b};
 }
 function acctHtml(){
@@ -634,6 +717,7 @@ function acctHtml(){
   h+='<button class="link" data-act="xtoggle">Move money (ATM withdrawal or deposit)</button>';
   if(xferOpen)h+='<div class="payrow"><select id="xd" aria-label="Direction"><option value="bc">Bank to cash (withdraw)</option><option value="cb">Cash to bank (deposit)</option></select><input id="xa" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount" aria-label="Amount"><input id="xdt" type="date" value="'+today()+'" aria-label="Date"><button class="add" data-act="xsave">Save transfer</button></div>';
   D.xf.filter(function(z){return z.date.slice(0,7)===cur}).sort(function(a,b){return a.date<b.date?1:-1}).forEach(function(z){h+='<div class="rec"><span>'+fmtDate(z.date)+" · "+(z.dir==="bc"?"Bank → Cash ":"Cash → Bank ")+money(z.amount)+'</span><button data-act="xdel" data-id="'+esc(z.id)+'" aria-label="Delete transfer">×</button></div>'});
+  D.debts.filter(function(l){return l.recv&&(l.on||"").slice(0,7)===cur}).forEach(function(l){h+='<div class="rec"><span>'+fmtDate(l.on)+" · "+esc(l.name)+" → "+(l.recv==="cash"?"Cash":"Bank")+'<div class="sub">Borrowed, not counted as income</div></span><b>+'+money(l.recvAmt)+"</b></div>"});
   return h+"</div>";
 }
 $("#gear").onclick=function(){var c=$("#setcard");c.hidden=!c.hidden;this.setAttribute("aria-expanded",c.hidden?"false":"true");if(!c.hidden)window.scrollTo(0,0)};
